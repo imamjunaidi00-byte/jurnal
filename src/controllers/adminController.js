@@ -432,6 +432,29 @@ exports.getStats = async (req, res) => {
 // ─── DELETE /api/admin/guru/sync-reset ────────────────────────────────────────
 // Hapus semua akun guru yang bukan admin dan bukan diri sendiri
 // Dipakai untuk reset sebelum sync ulang dengan username NIP
+exports.changeRole = async (req, res) => {
+  try {
+    const guru = await Guru.findByPk(req.params.id);
+    if (!guru) return fail(res, 'Akun tidak ditemukan.', 404);
+
+    const { role } = req.body || {};
+    if (!['guru', 'admin'].includes(role))
+      return fail(res, 'Role tidak valid. Pilihan: guru, admin.', 400);
+
+    if (String(guru.id) === String(req.guru.id))
+      return fail(res, 'Tidak bisa mengubah role akun sendiri.', 400);
+
+    guru.role = role;
+    await guru.save();
+    invalidateGuruTokens(guru.id);
+
+    return ok(res, guru.toJSON(), `Role berhasil diubah menjadi ${role}.`);
+  } catch (err) {
+    console.error(err);
+    return fail(res, 'Gagal mengubah role.', 500);
+  }
+};
+
 exports.resetSyncGuru = async (req, res) => {
   try {
     const { confirm } = req.body;

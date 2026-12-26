@@ -282,9 +282,9 @@ exports.ssoCallback = async (req, res) => {
         return res.redirect('/login?error=akun_nonaktif');
       }
       // Sudah ada → update nama & role jika berubah di SDMS
-      const updates = {};;
+      const updates = {};
       if (decoded.full_name && decoded.full_name !== guru.nama) updates.nama = decoded.full_name;
-      if (localRole !== guru.role) updates.role = localRole;
+      // Role tidak ditimpa dari SDMS agar role lokal tetap utuh.
       if (Object.keys(updates).length) await guru.update(updates);
     }
 

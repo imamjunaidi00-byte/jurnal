@@ -2531,6 +2531,7 @@ async function loadAdminList() {
         <td class="px-4 py-3 font-mono text-sm text-gray-600">@${a.username}</td>
         <td class="px-4 py-3 text-xs text-gray-500 hidden sm:table-cell">${new Date(a.createdAt).toLocaleDateString('id-ID')}</td>
         <td class="px-4 py-3 text-center">
+          <button onclick="jadikanGuru('${a.id}','${a.nama.replace(/'/g,"\\'")}' )" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold transition-colors mr-1"><i class="fas fa-user-graduate mr-1"></i>Jadikan Guru</button>
           <button onclick="resetAdminPwd('${a.id}','${a.nama.replace(/'/g,"\\'")}' )" class="px-3 py-1.5 bg-yellow-50 hover:bg-yellow-100 text-yellow-700 rounded-lg text-xs font-semibold transition-colors mr-1"><i class="fas fa-key mr-1"></i>Reset Pwd</button>
           <button onclick="hapusAdmin('${a.id}','${a.nama.replace(/'/g,"\\'")}' )" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold transition-colors"><i class="fas fa-trash mr-1"></i>Hapus</button>
         </td>
@@ -2574,6 +2575,15 @@ async function resetAdminPwd(id, nama) {
     if (res.success) showToast(`✅ Password admin "${nama}" berhasil direset.`);
     else showToast(res.message||'Gagal.','error');
   } catch(e) { showToast('Gagal terhubung.','error'); }
+}
+
+async function jadikanGuru(id, nama) {
+  if (!confirm(`Ubah role "${nama}" dari admin menjadi guru?`)) return;
+  try {
+    const res = await api.put(`/api/admin/guru/${id}/role`, { role: 'guru' });
+    if (res.success) { showToast(`✅ "${nama}" sekarang berrole guru.`); loadAdminList(); loadGuruList(); }
+    else showToast(res.message || 'Gagal.', 'error');
+  } catch (e) { showToast('Gagal terhubung ke server.', 'error'); }
 }
 
 async function hapusAdmin(id, nama) {
