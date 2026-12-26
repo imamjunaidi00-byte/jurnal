@@ -466,6 +466,7 @@ async function upsertGuru(guruList) {
 
   const sdmsNipSet  = new Set();
   const sdmsNameSet = new Set();
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
   for (const g of guruList) {
     try {
@@ -476,9 +477,11 @@ async function upsertGuru(guruList) {
       const nipValid = nip.length >= 6;
 
       if (nipValid) sdmsNipSet.add(nip);
-      sdmsNameSet.add(nama.toLowerCase());
+      sdmsNameSet.add(norm(nama));
 
-      // Cari berdasarkan NIP dulu (username = NIP), baru nama (case-insensitive)
+      // Cari berdasarkan NIP dulu (username = NIP), lalu nama (case-insensitive),
+      // lalu nama ternormalisasi (abaikan spasi/tanda baca) agar 'DONI ARDIANTO, S.KOM.'
+      // tetap cocok dengan 'DONI ARDIANTO,S.KOM.,Gr.'.
       let existing = null;
       if (nipValid) {
         existing = await Guru.findOne({ where: { username: nip } });
@@ -490,6 +493,11 @@ async function upsertGuru(guruList) {
             nama.toLowerCase()
           ),
         });
+      }
+      if (!existing) {
+        const all = await Guru.findAll({ where: { role: 'guru' }, attributes: ['id', 'nama'] });
+        const hit = all.find(g => norm(g.nama) === norm(nama));
+        if (hit) existing = await Guru.findByPk(hit.id);
       }
 
       if (existing) {
@@ -549,7 +557,7 @@ async function upsertGuru(guruList) {
         attributes: ['id', 'username', 'nama'],
       });
       const hilang = lokalAktif.filter(g =>
-        !sdmsNipSet.has(String(g.username)) && !sdmsNameSet.has(String(g.nama).trim().toLowerCase())
+        !sdmsNipSet.has(String(g.username)) && !sdmsNameSet.has(norm(g.nama))
       );
       if (hilang.length) {
         await Guru.update(
