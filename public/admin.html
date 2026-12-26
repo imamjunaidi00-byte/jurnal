@@ -22,15 +22,71 @@
   <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"></noscript>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap&font-display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .bg-admin { background:#1e3a5f; background-image: radial-gradient(circle at 20% 50%,rgba(30,64,175,.4) 0%,transparent 50%), radial-gradient(circle at 80% 20%,rgba(124,58,237,.3) 0%,transparent 50%); }
+    body { font-family: 'Inter', sans-serif; background:#f3f5fa; color:#0f172a; -webkit-font-smoothing:antialiased; }
+    .bg-admin { background:#0f172a; background-image: radial-gradient(circle at 15% 25%,rgba(79,70,229,.45) 0%,transparent 45%), radial-gradient(circle at 85% 15%,rgba(168,85,247,.35) 0%,transparent 45%), radial-gradient(circle at 60% 90%,rgba(37,99,235,.3) 0%,transparent 50%); }
     @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
     .fade-up { animation: fadeUp .4s ease-out; }
-    .card { background:#fff; border-radius:1rem; box-shadow:0 4px 24px -4px rgba(0,0,0,.1); }
+    .card { background:#fff; border-radius:1.25rem; box-shadow:0 10px 28px -20px rgba(15,23,42,.28); border:1px solid #e6eaf2; }
     .toast { position:fixed; bottom:24px; right:24px; z-index:9999; padding:12px 20px; border-radius:12px; font-size:14px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.2); transform:translateY(80px); opacity:0; transition:all .3s ease; pointer-events:none; }
     .toast.show { transform:translateY(0); opacity:1; }
-    .admin-tab-btn { transition: all .2s; }
-    .admin-tab-btn.active { border-bottom-color:#4f46e5 !important; color:#4f46e5 !important; background:#fff; }
+
+    /* Scrollbar halus */
+    ::-webkit-scrollbar { width:10px; height:10px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:999px; border:2px solid #f3f5fa; }
+    ::-webkit-scrollbar-thumb:hover { background:#94a3b8; }
+
+    /* ── Topbar ── */
+    .admin-topbar { position:sticky; top:0; z-index:40; background:linear-gradient(110deg,#111a3e 0%,#1e2a78 48%,#3b2fb3 100%); border-bottom:1px solid rgba(255,255,255,.08); box-shadow:0 10px 30px -14px rgba(30,27,75,.55); }
+    .admin-logo { background:linear-gradient(135deg,#6366f1,#a855f7); box-shadow:0 8px 18px -6px rgba(99,102,241,.8), inset 0 1px 0 rgba(255,255,255,.25); font-size:15px; }
+    .admin-topbar button { transition:all .18s; }
+    .admin-topbar button:hover { transform:translateY(-1px); }
+    .admin-topbar button[onclick="showGantiPassword()"] { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.16); }
+    .admin-topbar button[onclick="showGantiPassword()"]:hover { background:rgba(255,255,255,.2); }
+    .admin-topbar button[onclick="doLogout()"] { background:rgba(239,68,68,.92); box-shadow:0 6px 14px -6px rgba(239,68,68,.7); }
+    .admin-user-chip { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.14); padding:6px 12px; border-radius:999px; font-weight:600; font-size:12.5px; color:#e0e7ff; }
+    .admin-user-chip::before { content:"\f2bd"; font-family:"Font Awesome 6 Free"; font-weight:900; margin-right:8px; color:#a5b4fc; }
+
+    /* ── Kartu statistik ── */
+    #dashboard-screen .card.p-4 { padding:1.15rem 1.25rem; border:1px solid #e6eaf2; border-radius:1.15rem; box-shadow:0 6px 20px -12px rgba(15,23,42,.18); transition:transform .22s, box-shadow .22s, border-color .22s; position:relative; overflow:hidden; background:#fff; }
+    #dashboard-screen .card.p-4:hover { transform:translateY(-3px); box-shadow:0 14px 30px -14px rgba(30,41,120,.35); border-color:#c7d2fe; }
+    #dashboard-screen .card.p-4 > div:first-child { width:3rem !important; height:3rem !important; border-radius:.9rem !important; font-size:1.05rem; box-shadow:inset 0 0 0 1px rgba(255,255,255,.6); flex-shrink:0; }
+    #dashboard-screen .card.p-4 p.text-xl { font-size:1.65rem; font-weight:800; letter-spacing:-.03em; line-height:1.1; color:#0f172a; }
+    #dashboard-screen .card.p-4 p.text-xs { text-transform:uppercase; letter-spacing:.07em; font-weight:600; font-size:10.5px; color:#64748b; margin-top:2px; }
+
+    /* ── Tab navigasi ── */
+    #dashboard-screen main > div.flex.gap-1.mb-6 { background:#fff; border:1px solid #e6eaf2 !important; border-radius:1rem; padding:.4rem; gap:.3rem; box-shadow:0 8px 22px -16px rgba(15,23,42,.3); flex-wrap:nowrap; }
+    .admin-tab-btn { border-bottom:0 !important; border-radius:.7rem !important; padding:.6rem 1.05rem !important; font-size:.83rem !important; font-weight:600 !important; color:#64748b !important; background:transparent !important; transition:all .18s; }
+    .admin-tab-btn:hover { background:#f1f5f9 !important; color:#334155 !important; }
+    .admin-tab-btn.active { background:linear-gradient(135deg,#4f46e5,#7c3aed) !important; color:#fff !important; box-shadow:0 8px 16px -8px rgba(79,70,229,.7); }
+
+    /* ── Judul kartu dengan ikon kotak ── */
+    #dashboard-screen .card h2 { font-size:1.05rem; letter-spacing:-.01em; }
+    #dashboard-screen .card h2 > i { width:2.1rem; height:2.1rem; border-radius:.7rem; display:inline-flex; align-items:center; justify-content:center; background:#eef2ff; font-size:.85rem; flex-shrink:0; }
+
+    /* ── Input & select ── */
+    #dashboard-screen input[type="text"], #dashboard-screen input[type="password"], #dashboard-screen input[type="number"], #dashboard-screen select { transition:border-color .15s, box-shadow .15s, background .15s; }
+    #dashboard-screen main input[type="text"], #dashboard-screen main select { background:#f8fafc !important; border-color:#e2e8f0 !important; }
+    #dashboard-screen main input[type="text"]:focus, #dashboard-screen main select:focus, #dashboard-screen input:focus, #dashboard-screen select:focus { outline:none !important; background:#fff !important; border-color:#818cf8 !important; box-shadow:0 0 0 4px rgba(99,102,241,.12) !important; }
+    #dashboard-screen input[type="checkbox"] { accent-color:#4f46e5; width:16px; height:16px; border-radius:5px; }
+
+    /* ── Tabel ── */
+    #dashboard-screen table { border-collapse:separate; border-spacing:0; }
+    #dashboard-screen table thead { background:#f8fafc !important; }
+    #dashboard-screen table thead th { font-size:10.5px !important; text-transform:uppercase; letter-spacing:.06em; color:#64748b !important; font-weight:700 !important; padding:11px 12px !important; white-space:nowrap; border-bottom:1px solid #e8edf5; }
+    #dashboard-screen table tbody td { padding:10px 12px !important; vertical-align:middle; border-bottom:1px solid #f1f5f9 !important; }
+    #dashboard-screen table tbody tr:last-child td { border-bottom:0 !important; }
+    #dashboard-screen table tbody tr { transition:background .15s; }
+    #dashboard-screen table tbody tr:hover { background:#f8faff !important; }
+    #dashboard-screen .overflow-x-auto.rounded-xl { border-color:#e6eaf2 !important; border-radius:1rem !important; }
+    #guru-table-body td span.font-medium { white-space:nowrap; font-weight:600 !important; color:#0f172a; }
+    #guru-table-body td .w-8.h-8 { width:2.15rem !important; height:2.15rem !important; border-radius:999px !important; background:linear-gradient(135deg,#e0e7ff,#ede9fe) !important; color:#4338ca !important; box-shadow:inset 0 0 0 1px #c7d2fe; }
+    #dashboard-screen table tbody button[title] { width:1.95rem !important; height:1.95rem !important; border-radius:.6rem !important; transition:all .15s; }
+    #dashboard-screen table tbody button[title]:hover { transform:translateY(-1px); box-shadow:0 4px 10px -6px rgba(15,23,42,.4); }
+    #guru-page-numbers button, #siswa-page-numbers button { border-radius:.6rem !important; font-weight:600; }
+
+    /* ── Modal ── */
+    div[id^="modal-"] { backdrop-filter:blur(4px); }
   </style>
 </head>
 <body class="bg-gray-100 min-h-screen">
@@ -86,13 +142,13 @@
 <!-- DASHBOARD SCREEN -->
 <div id="dashboard-screen" class="hidden min-h-screen flex flex-col">
   <!-- Topbar -->
-  <header class="bg-indigo-900 text-white px-6 py-4 flex items-center justify-between shadow-lg">
+  <header class="admin-topbar text-white px-4 md:px-8 py-3 flex items-center justify-between">
     <div class="flex items-center gap-3">
-      <div class="w-9 h-9 bg-indigo-700 rounded-xl flex items-center justify-center"><i class="fas fa-user-shield"></i></div>
-      <div><p class="font-bold leading-tight">Admin Panel</p><p class="text-indigo-300 text-xs" id="app-tagline-header">E-Journal SMK</p></div>
+      <div class="w-10 h-10 admin-logo rounded-xl flex items-center justify-center"><i class="fas fa-user-shield"></i></div>
+      <div><p class="font-bold leading-tight text-[15px]">Admin Panel</p><p class="text-indigo-300 text-xs" id="app-tagline-header">E-Journal SMK</p></div>
     </div>
     <div class="flex items-center gap-2">
-      <span id="admin-nama-display" class="text-sm text-indigo-200 mr-2 hidden md:block"></span>
+      <span id="admin-nama-display" class="admin-user-chip mr-1 hidden md:inline-flex items-center"></span>
       <button onclick="showGantiPassword()" class="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors">
         <i class="fas fa-key"></i><span class="hidden sm:inline">Ganti Password</span>
       </button>
@@ -103,7 +159,7 @@
   </header>
 
   <!-- Main -->
-  <main class="flex-1 p-4 md:p-6 max-w-5xl mx-auto w-full">
+  <main class="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full">
 
     <!-- Stats Row -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
