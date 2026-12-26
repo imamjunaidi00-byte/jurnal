@@ -167,6 +167,9 @@ connectDB().then(async () => {
 
     const { DataTypes } = require('sequelize');
     await addIfMissing('tpList',      { type: DataTypes.TEXT,            allowNull: true,  defaultValue: '[]' });
+    await addIfMissing('praktekList',    { type: DataTypes.TEXT, allowNull: true, defaultValue: '[]' });
+    await addIfMissing('proyekList',     { type: DataTypes.TEXT, allowNull: true, defaultValue: '[]' });
+    await addIfMissing('portofolioList', { type: DataTypes.TEXT, allowNull: true, defaultValue: '[]' });
     await addIfMissing('nilaiAkhir',  { type: DataTypes.TINYINT.UNSIGNED, allowNull: true, defaultValue: 0   });
     await addIfMissing('uhDetail',    { type: DataTypes.TEXT,            allowNull: true,  defaultValue: null });
     await addIfMissing('praktekGrade',    { type: DataTypes.STRING(10), allowNull: true, defaultValue: null });

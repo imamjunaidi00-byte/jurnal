@@ -3789,6 +3789,10 @@
                     let maxTPId = 1;
                     // Collect tp deskripsi from stored tpList (use first row that has them)
                     const tpDeskripsiMap = {}; // { tpNum: deskripsi }
+                    // Keterampilan per kolom (praktekList/proyekList/portofolioList)
+                    const skillTypes = ['praktek','proyek','portofolio'];
+                    const skillDeskripsiMap = { praktek: {}, proyek: {}, portofolio: {} };
+                    const maxSkillId = { praktek: 1, proyek: 1, portofolio: 1 };
 
                     // Satu siswa bisa punya beberapa baris (beda mapel). Pilih baris
                     // untuk mapel yang dipakai saat menyimpan (kelasMapelMapping),
@@ -3878,14 +3882,30 @@
                             detailNilaiData[sid]['tp_1'] = Number(n.uh);
                         }
 
-                        // Load keterampilan — assign ke kolom pertama (backward compat)
+                        // Load keterampilan — nilai ringkasan (untuk kompatibilitas)
                         detailNilaiData[sid].praktek    = n.praktek    || 0;
                         detailNilaiData[sid].proyek     = n.proyek     || 0;
                         detailNilaiData[sid].portofolio = n.portofolio || 0;
-                        // Assign ke kolom skill pertama
-                        detailNilaiData[sid]['praktek_1']    = n.praktek    || 0;
-                        detailNilaiData[sid]['proyek_1']     = n.proyek     || 0;
-                        detailNilaiData[sid]['portofolio_1'] = n.portofolio || 0;
+                        // Muat rincian per kolom dari JSON list; fallback ke kolom pertama
+                        skillTypes.forEach(type => {
+                            let loadedFromList = false;
+                            const raw = n[type + 'List'];
+                            if (raw) {
+                                try {
+                                    const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                                    if (Array.isArray(arr) && arr.length > 0) {
+                                        arr.forEach((c, idx) => {
+                                            const num = parseInt(String(c.kode || '').replace(/\D/g, ''), 10) || (idx + 1);
+                                            detailNilaiData[sid][type + '_' + num] = Number(c.nilai || 0);
+                                            if (num > maxSkillId[type]) maxSkillId[type] = num;
+                                            if (c.deskripsi && !skillDeskripsiMap[type][num]) skillDeskripsiMap[type][num] = c.deskripsi;
+                                        });
+                                        loadedFromList = true;
+                                    }
+                                } catch(e) {}
+                            }
+                            if (!loadedFromList) detailNilaiData[sid][type + '_1'] = n[type] || 0;
+                        });
                     });
 
                     // Rebuild tpColumns dari data tersimpan jika lebih banyak dari default
@@ -3903,6 +3923,26 @@
                             }
                         });
                     }
+                    // Rebuild/sinkronkan kolom keterampilan dari data tersimpan
+                    skillTypes.forEach(type => {
+                        const cols = skillColumns[type] || (skillColumns[type] = []);
+                        if (maxSkillId[type] > cols.length) {
+                            const cfg = skillConfig[type];
+                            skillColumns[type] = [];
+                            for (let i = 1; i <= maxSkillId[type]; i++) {
+                                skillColumns[type].push({
+                                    id: i, kode: cfg.prefix + i, label: cfg.label + ' ' + i,
+                                    deskripsi: skillDeskripsiMap[type][i] || ''
+                                });
+                            }
+                        } else {
+                            cols.forEach(c => {
+                                if (skillDeskripsiMap[type][c.id] && !c.deskripsi) c.deskripsi = skillDeskripsiMap[type][c.id];
+                            });
+                        }
+                        _skillIdCounter[type] = Math.max(...skillColumns[type].map(c => c.id), 1);
+                    });
+                    _saveSkillColumns();
                     _saveTPColumns();
                     renderTPColumnsList();
                     renderAllSkillLists();
@@ -4045,6 +4085,13 @@
                 const proyek     = getRataSkill(d, 'proyek');
                 const portofolio = getRataSkill(d, 'portofolio');
 
+                // Rincian nilai per kolom Praktek/Proyek/Portofolio
+                const buildSkillList = (type) => (skillColumns[type] || []).map(c => ({
+                    kode: c.kode,
+                    deskripsi: c.deskripsi || '',
+                    nilai: Math.min(100, Math.max(0, Number(d[type + '_' + c.id] || 0))),
+                }));
+
                 // Catatan: pts dan pas TIDAK dikirim agar tidak menimpa nilai yang
                 // sudah diisi di tab Kelola Nilai. Tab Detail hanya mengurus
                 // nilai huruf (uh, praktek, proyek, portofolio) beserta detailnya.
@@ -4055,6 +4102,9 @@
                     tpList: JSON.stringify(tpList),
                     nilaiAkhir,
                     praktek, proyek, portofolio,
+                    praktekList:    JSON.stringify(buildSkillList('praktek')),
+                    proyekList:     JSON.stringify(buildSkillList('proyek')),
+                    portofolioList: JSON.stringify(buildSkillList('portofolio')),
                 };
             });
 

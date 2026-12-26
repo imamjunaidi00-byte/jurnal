@@ -7,6 +7,19 @@ const { ok, fail } = require('../utils/response');
 const { writeExcel, readExcel } = require('../utils/excel');
 const { Op, fn, col } = require('sequelize');
 
+// Rata-rata nilai dari daftar keterampilan per kolom [{kode,deskripsi,nilai}].
+// Null jika daftar kosong/tidak valid (agar fallback ke kolom tunggal).
+function rataListNilai(json) {
+  try {
+    const arr = typeof json === 'string' ? JSON.parse(json) : json;
+    if (Array.isArray(arr)) {
+      const vals = arr.map(x => Number(x && x.nilai) || 0).filter(v => v > 0);
+      if (vals.length > 0) return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    }
+  } catch(e) {}
+  return null;
+}
+
 // Fungsi helper hitung nilai akhir (sama dengan model hook)
 function hitungNilaiRow(row) {
   let rataTP = 0;
@@ -35,9 +48,15 @@ function hitungNilaiRow(row) {
     ? Math.round(rataTP * 0.6 + pts * 0.2 + pas * 0.2)
     : rataTP;
 
-  const praktek    = Math.min(100, Math.max(0, Number(row.praktek    || 0)));
-  const proyek     = Math.min(100, Math.max(0, Number(row.proyek     || 0)));
-  const portofolio = Math.min(100, Math.max(0, Number(row.portofolio || 0)));
+  // Utamakan daftar per kolom (praktekList dll) jika ada; fallback ke kolom tunggal
+  const skillAvg = (listJson, single) => {
+    const avg = rataListNilai(listJson);
+    if (avg !== null) return avg;
+    return Math.min(100, Math.max(0, Number(single || 0)));
+  };
+  const praktek    = skillAvg(row.praktekList,    row.praktek);
+  const proyek     = skillAvg(row.proyekList,     row.proyek);
+  const portofolio = skillAvg(row.portofolioList, row.portofolio);
   // Hanya rata-rata komponen keterampilan yang diisi (> 0)
   const skillVals  = [praktek, proyek, portofolio].filter(v => v > 0);
   const naKeterampilan = skillVals.length > 0
@@ -125,8 +144,10 @@ exports.bulkSave = async (req, res) => {
     const existingByKey = new Map(existingRows.map(r => [keyOf(r.get({ plain: true })), r.get({ plain: true })]));
 
     // Field data (bukan turunan) yang boleh dikirim item
-    const DATA_FIELDS = ['guru','uh','pts','pas','praktek','proyek','portofolio','tpList',
+    const DATA_FIELDS = ['guru','uh','pts','pas','praktek','proyek','portofolio',
+                         'praktekList','proyekList','portofolioList','tpList',
                          'deskripsi','uhDetail','praktekGrade','proyekGrade','portofolioGrade','tampilkan'];
+    const SKILL_TYPES = ['praktek','proyek','portofolio'];
     // Field turunan — selalu dihitung ulang dari gabungan data lama + data yang dikirim
     const DERIVED_FIELDS = ['nilaiAkhir','naPengetahuan','naKeterampilan','naAkhir','predikat'];
     const KEY_FIELDS = ['siswaId','kelas','semester','tahunAjaran','mataPelajaran'];
@@ -140,6 +161,20 @@ exports.bulkSave = async (req, res) => {
       for (const f of DATA_FIELDS) {
         if (item[f] !== undefined) merged[f] = item[f];
       }
+      // Jika ringkasan skill dikirim tanpa daftar per kolom (mis. guru mengedit
+      // angka Praktek/Proyek/Portofolio di tab Kelola Nilai) DAN nilainya beda
+      // dari rata-rata daftar lama, kosongkan daftar lama agar angka baru dipakai.
+      const clearedLists = [];
+      for (const type of SKILL_TYPES) {
+        const listField = type + 'List';
+        if (item[type] !== undefined && item[listField] === undefined && old && old[listField]) {
+          const oldAvg = rataListNilai(old[listField]);
+          if (oldAvg !== null && Number(item[type]) !== oldAvg) {
+            merged[listField] = '[]';
+            clearedLists.push(listField);
+          }
+        }
+      }
       // Hitung nilai akhir (bulkCreate tidak trigger Sequelize hook)
       const computed = hitungNilaiRow(merged);
 
@@ -150,8 +185,15 @@ exports.bulkSave = async (req, res) => {
       for (const f of DATA_FIELDS) {
         if (item[f] !== undefined) out[f] = merged[f];
       }
+      // Daftar lama yang dikosongkan karena ringkasan diedit di Kelola Nilai
+      for (const f of clearedLists) out[f] = '[]';
       for (const f of DERIVED_FIELDS) out[f] = computed[f];
-      if (!old && out.tpList === undefined) out.tpList = '[]';
+      if (!old) {
+        if (out.tpList === undefined) out.tpList = '[]';
+        for (const type of SKILL_TYPES) {
+          if (out[type + 'List'] === undefined) out[type + 'List'] = '[]';
+        }
+      }
       return out;
     });
 
@@ -503,6 +545,10 @@ exports.importNilai = async (req, res) => {
         praktek:       clamp(row[praktekKey] || row['praktek'] || 0),
         proyek:        clamp(row[proyekKey]  || row['proyek']  || 0),
         portofolio:    clamp(row[portofolioKey] || row['portofolio'] || 0),
+        // Import berisi angka ringkasan; rincian per kolom lama diReset
+        praktekList:    '[]',
+        proyekList:     '[]',
+        portofolioList: '[]',
       };
 
       // Hitung nilai akhir
@@ -519,6 +565,7 @@ exports.importNilai = async (req, res) => {
     const insertRows = berhasil.map(({ _nama, ...r }) => r);
     const upsertFields = [
       'uh','pts','pas','tpList','nilaiAkhir','praktek','proyek','portofolio',
+      'praktekList','proyekList','portofolioList',
       'naPengetahuan','naKeterampilan','naAkhir','predikat',
       'guru','updatedAt',
     ];

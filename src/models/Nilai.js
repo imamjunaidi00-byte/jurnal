@@ -3,6 +3,19 @@
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 
+// Rata-rata nilai dari daftar keterampilan per kolom [{kode,deskripsi,nilai}].
+// Null jika daftar kosong/tidak valid (agar fallback ke kolom tunggal).
+function rataListNilai(json) {
+  try {
+    const arr = typeof json === 'string' ? JSON.parse(json) : json;
+    if (Array.isArray(arr)) {
+      const vals = arr.map(x => Number(x && x.nilai) || 0).filter(v => v > 0);
+      if (vals.length > 0) return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    }
+  } catch(e) {}
+  return null;
+}
+
 // Hitung nilai turunan
 function hitungNilai(instance) {
   let nilaiAkhir = 0;
@@ -27,11 +40,16 @@ function hitungNilai(instance) {
     nilaiAkhir = Math.round((uh * 0.2) + (pts * 0.3) + (pas * 0.5));
   }
 
-  // Keterampilan — hanya rata-rata komponen yang diisi (> 0)
-  // agar satu komponen yang diisi tidak terbagi oleh komponen kosong
-  const praktek    = Number(instance.praktek    || 0);
-  const proyek     = Number(instance.proyek     || 0);
-  const portofolio = Number(instance.portofolio || 0);
+  // Keterampilan — utamakan daftar per kolom (praktekList dll) jika ada,
+  // fallback ke kolom tunggal. Hanya nilai > 0 yang dihitung.
+  const skillAvg = (listJson, single) => {
+    const avg = rataListNilai(listJson);
+    if (avg !== null) return avg;
+    return Math.min(100, Math.max(0, Number(single || 0)));
+  };
+  const praktek    = skillAvg(instance.praktekList,    instance.praktek);
+  const proyek     = skillAvg(instance.proyekList,     instance.proyek);
+  const portofolio = skillAvg(instance.portofolioList, instance.portofolio);
   const skillVals  = [praktek, proyek, portofolio].filter(v => v > 0);
   const naKeterampilan = skillVals.length > 0
     ? Math.round(skillVals.reduce((a, b) => a + b, 0) / skillVals.length)
@@ -79,6 +97,10 @@ Nilai.init(
     praktek:      { type: DataTypes.TINYINT.UNSIGNED,  defaultValue: 0 },
     proyek:       { type: DataTypes.TINYINT.UNSIGNED,  defaultValue: 0 },
     portofolio:   { type: DataTypes.TINYINT.UNSIGNED,  defaultValue: 0 },
+    // Rincian nilai keterampilan per kolom (JSON array [{kode,deskripsi,nilai}])
+    praktekList:    { type: DataTypes.TEXT, defaultValue: '[]', comment: 'JSON string array Praktek per kolom' },
+    proyekList:     { type: DataTypes.TEXT, defaultValue: '[]', comment: 'JSON string array Proyek per kolom' },
+    portofolioList: { type: DataTypes.TEXT, defaultValue: '[]', comment: 'JSON string array Portofolio per kolom' },
     // Tujuan Pembelajaran — sistem nilai baru e-Rapor SMK
     tpList:       { type: DataTypes.TEXT, defaultValue: '[]', comment: 'JSON string array TP [{kode,deskripsi,nilai}]' },
     nilaiAkhir:   { type: DataTypes.TINYINT.UNSIGNED,  defaultValue: 0, comment: 'Rata-rata nilai semua TP' },
