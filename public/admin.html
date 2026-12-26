@@ -85,6 +85,30 @@
     #dashboard-screen table tbody button[title]:hover { transform:translateY(-1px); box-shadow:0 4px 10px -6px rgba(15,23,42,.4); }
     #guru-page-numbers button, #siswa-page-numbers button { border-radius:.6rem !important; font-weight:600; }
 
+    /* ── Tab Guru & Siswa: detail tabel ── */
+    #guru-table-body td:last-child, #siswa-admin-tbody td:last-child { white-space:nowrap; }
+    #guru-table-body td span.font-mono, #siswa-admin-tbody td.font-mono { color:#64748b !important; font-size:11.5px !important; }
+    #siswa-admin-tbody td > div > .w-9 { width:2.4rem !important; height:2.4rem !important; border-radius:.8rem !important; font-weight:700; flex-shrink:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.55); }
+    #siswa-admin-tbody td > div > .bg-blue-100 { background:linear-gradient(135deg,#dbeafe,#bfdbfe) !important; color:#1d4ed8 !important; }
+    #siswa-admin-tbody td > div > .bg-pink-100 { background:linear-gradient(135deg,#fce7f3,#fbcfe8) !important; color:#be185d !important; }
+    #siswa-admin-tbody td span.font-medium { white-space:nowrap; font-weight:600 !important; color:#0f172a; }
+    #siswa-admin-tbody td .bg-indigo-50 { padding:.3rem .65rem !important; border-radius:.6rem !important; font-weight:700 !important; letter-spacing:.01em; }
+    #guru-table-body td .bg-indigo-100.rounded-full { padding:.2rem .55rem !important; font-weight:700 !important; }
+    #guru-table-body td .bg-emerald-100.rounded-full { padding:.2rem .6rem !important; font-weight:700 !important; }
+    #guru-table-body td .bg-emerald-500 { box-shadow:0 6px 12px -6px rgba(16,185,129,.8); }
+    #siswa-admin-tbody td span.rounded-full { padding:.25rem .65rem !important; font-weight:700 !important; }
+
+    /* ── Tombol aksi & toolbar ── */
+    #dashboard-screen main .card > .flex button, #dashboard-screen main .card a { transition:transform .16s, box-shadow .16s, background-color .16s; }
+    #dashboard-screen main .card > .flex button:hover, #dashboard-screen main .card a:hover { transform:translateY(-1px); box-shadow:0 8px 18px -10px rgba(15,23,42,.5); }
+    #guru-pagination button, #siswa-pagination button { transition:all .15s; }
+    #guru-pagination button:hover:not(:disabled), #siswa-pagination button:hover:not(:disabled) { transform:translateY(-1px); }
+    #guru-page-numbers button.bg-indigo-600, #siswa-page-numbers button.bg-blue-600 { background:linear-gradient(135deg,#4f46e5,#7c3aed) !important; color:#fff !important; box-shadow:0 6px 14px -8px rgba(79,70,229,.75); }
+    #guru-page-numbers button:not(.bg-indigo-600), #siswa-page-numbers button:not(.bg-blue-600) { background:#f1f5f9 !important; }
+    #guru-page-numbers button:not(.bg-indigo-600):hover, #siswa-page-numbers button:not(.bg-blue-600):hover { background:#e2e8f0 !important; }
+    #guru-per-page, #siswa-per-page { border-radius:.6rem !important; padding:.3rem .5rem !important; background:#f8fafc !important; border-color:#e2e8f0 !important; }
+    div[id$="-bulk-bar"]:not(.hidden) { display:flex; border-radius:0; }
+
     /* ── Modal ── */
     div[id^="modal-"] { backdrop-filter:blur(4px); }
   </style>
@@ -1379,7 +1403,7 @@ function renderGuruPage(statsMap) {
 
   const tbody = document.getElementById('guru-table-body');
   if (!pageList.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-gray-400 text-sm"><i class="fas fa-user-slash text-2xl block mb-2 text-gray-300"></i>Belum ada akun guru.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-10 text-center text-gray-400 text-sm"><i class="fas fa-user-slash text-2xl block mb-2 text-gray-300"></i>Belum ada akun guru.</td></tr>';
     document.getElementById('guru-pagination').classList.add('hidden');
     return;
   }
@@ -1915,7 +1939,7 @@ function renderSiswaPage() {
         <span class="font-medium text-gray-900">${s.nama||'-'}</span>
       </div></td>
       <td class="px-4 py-3 font-mono text-xs text-gray-600">${s.nisn||'-'}</td>
-      <td class="px-4 py-3 hidden sm:table-cell"><span class="px-2 py-1 bg-primary-50 text-primary-700 rounded-lg text-xs font-bold border border-primary-100">${s.kelas||'-'}</span></td>
+      <td class="px-4 py-3 hidden sm:table-cell"><span class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-bold border border-indigo-100">${s.kelas||'-'}</span></td>
       <td class="px-4 py-3 text-center hidden md:table-cell text-xs text-gray-600">${isL?'L':'P'}</td>
       <td class="px-4 py-3 text-center hidden md:table-cell"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor}">${s.status||'-'}</span></td>
       <td class="px-4 py-3"><div class="flex items-center justify-center gap-1">
