@@ -3881,10 +3881,6 @@
                             }
                         }
 
-                        // Fallback terakhir: jika ada nilai uh tunggal (kolom uh lama)
-                        if (!loadedFromTP && maxTPId === 1 && !detailNilaiData[sid]['tp_1'] && (n.uh || 0) > 0) {
-                            detailNilaiData[sid]['tp_1'] = Number(n.uh);
-                        }
 
                         // Load keterampilan — nilai ringkasan (untuk kompatibilitas)
                         detailNilaiData[sid].praktek    = n.praktek    || 0;
@@ -4306,7 +4302,7 @@
                         const sudahDiisi = res.data.filter(n => {
                             const p = n.pengetahuan || {};
                             const k = n.keterampilan || {};
-                            return (p.uh > 0) || (p.pts > 0) || (p.pas > 0) ||
+                            return (p.pts > 0) || (p.pas > 0) ||
                                    (k.praktek > 0) || (k.proyek > 0) || (k.portofolio > 0) ||
                                    (n.nilaiAkhir > 0);
                         }).length;

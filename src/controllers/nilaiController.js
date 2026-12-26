@@ -35,10 +35,6 @@ function hitungNilaiRow(row) {
     }
   } catch(e) {}
 
-  // Fallback ke UH jika tidak ada TP
-  if (rataTP === 0 && (row.uh || 0) > 0) {
-    rataTP = Math.min(100, Math.max(0, Number(row.uh || 0)));
-  }
 
   // nilaiAkhir = rata-rata TP murni (dipakai kolom "Rata TP" di Kelola Nilai)
   const nilaiAkhir = rataTP;
@@ -147,7 +143,7 @@ exports.bulkSave = async (req, res) => {
     const existingByKey = new Map(existingRows.map(r => [keyOf(r.get({ plain: true })), r.get({ plain: true })]));
 
     // Field data (bukan turunan) yang boleh dikirim item
-    const DATA_FIELDS = ['guru','uh','pts','pas','praktek','proyek','portofolio',
+    const DATA_FIELDS = ['guru','pts','pas','praktek','proyek','portofolio',
                          'praktekList','proyekList','portofolioList','tpList',
                          'deskripsi','uhDetail','praktekGrade','proyekGrade','portofolioGrade','tampilkan'];
     const SKILL_TYPES = ['praktek','proyek','portofolio'];
@@ -546,7 +542,7 @@ exports.importNilai = async (req, res) => {
         tpList:        JSON.stringify(tpList),
         nilaiAkhir,
         // PTS dan PAS selalu dibaca jika ada di file
-        uh:            tpKeys.length > 0 ? null : clamp(row['UH'] || row['uh'] || 0),
+        uh:            null,
         pts:           clamp(row['PTS'] || row['pts'] || 0),
         pas:           clamp(row['PAS'] || row['pas'] || 0),
         praktek:       clamp(row[praktekKey] || row['praktek'] || 0),

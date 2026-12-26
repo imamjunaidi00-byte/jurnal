@@ -32,10 +32,6 @@ function hitungNilai(instance) {
     }
   } catch(e) {}
 
-  // Jika tidak ada tpList atau kosong, fallback ke UH
-  if (rataTP === 0 && (instance.uh || 0) > 0) {
-    rataTP = Math.min(100, Math.max(0, Number(instance.uh || 0)));
-  }
   // nilaiAkhir = rata-rata TP murni (sama dengan nilaiController.hitungNilaiRow)
   const nilaiAkhir = rataTP;
 
