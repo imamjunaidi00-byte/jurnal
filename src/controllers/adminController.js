@@ -13,7 +13,7 @@ const cache = require('../utils/cache');
 exports.listGuru = async (req, res) => {
   try {
     const gurus = await Guru.findAll({
-      where: { role: 'guru' },
+      where: { role: 'guru', aktif: true },
       attributes: { exclude: ['password'] },
       order: [['nama', 'ASC']],
     });
@@ -417,10 +417,10 @@ exports.getStats = async (req, res) => {
     startOfMonth.setHours(0, 0, 0, 0);
 
     const [totalGuru, totalSiswa, totalKelas, guruBaru] = await Promise.all([
-      Guru.count({ where: { role: 'guru' } }),
+      Guru.count({ where: { role: 'guru', aktif: true } }),
       Siswa.count({ where: { status: 'Aktif' } }),
       Kelas.count({ where: { guruId: null } }),
-      Guru.count({ where: { role: 'guru', createdAt: { [Op.gte]: startOfMonth } } }),
+      Guru.count({ where: { role: 'guru', aktif: true, createdAt: { [Op.gte]: startOfMonth } } }),
     ]);
 
     return ok(res, { totalGuru, totalSiswa, totalKelas, guruBaru });

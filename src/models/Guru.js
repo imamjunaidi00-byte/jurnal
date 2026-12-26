@@ -52,6 +52,12 @@ Guru.init(
       type:         DataTypes.STRING(100),
       defaultValue: '',
     },
+    // false = guru sudah nonaktif / dihapus di SDMS (tidak dihitung & tidak bisa login)
+    aktif: {
+      type:         DataTypes.BOOLEAN,
+      defaultValue: true,
+      allowNull:    false,
+    },
   },
   {
     sequelize,

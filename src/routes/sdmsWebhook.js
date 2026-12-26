@@ -92,11 +92,13 @@ router.post('/sdms', async (req, res) => {
     // ── GURU ─────────────────────────────────────────────────────────────────
     if (entity === 'guru') {
       if (action === 'deleted') {
-        // Guru: soft-flag saja — tidak ada kolom aktif di model Jurnal,
-        // cukup log. Data guru yang dihapus di SDMS tidak dihapus di Jurnal
-        // agar history jurnal mengajar tetap utuh.
-        console.warn(`[SDMS Webhook] guru.deleted diterima — data guru tidak dihapus di Jurnal (history tetap).`);
-        result = { skipped: items.length, reason: 'Guru tidak dihapus untuk menjaga history jurnal.' };
+        // Guru dihapus/dinonaktifkan di SDMS. Payload hanya berisi id SDMS (bukan id
+        // Jurnal), jadi tarik ulang daftar guru aktif lalu sinkronkan — guru yang
+        // tidak ada lagi di SDMS akan ditandai nonaktif (aktif=false), data history tetap.
+        const { pullFromSdms } = require('../services/sdmsSyncService');
+        const data = await pullFromSdms();
+        result = await upsertGuru(data.guru || []);
+        result.reason = 'Guru yang tidak ada di SDMS ditandai nonaktif.';
       } else {
         result = await upsertGuru(items);
       }

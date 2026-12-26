@@ -28,7 +28,7 @@ async function resolveGuru(token) {
     attributes: { exclude: ['password'] },
     raw: true,
   });
-  if (!guru) return null;
+  if (!guru || guru.aktif === false) return null;
 
   tokenCache.set(token, { guru, expiresAt: Date.now() + TOKEN_CACHE_TTL });
   return guru;

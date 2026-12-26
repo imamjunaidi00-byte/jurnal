@@ -14,6 +14,7 @@ exports.login = async (req, res) => {
 
     const guru = await Guru.findOne({ where: { username: username.toLowerCase().trim() } });
     if (!guru) return fail(res, 'Username atau password salah.', 401);
+    if (guru.aktif === false) return fail(res, 'Akun sudah dinonaktifkan karena tidak aktif di SDMS. Hubungi admin.', 403);
 
     const match = await guru.matchPassword(password);
     if (!match) return fail(res, 'Username atau password salah.', 401);
@@ -276,8 +277,12 @@ exports.ssoCallback = async (req, res) => {
       });
       console.log(`[SSO] ✅ Akun guru baru dibuat: ${decoded.username} (${localRole})`);
     } else {
+      if (guru.aktif === false) {
+        console.warn(`[SSO] Akun ${guru.username} nonaktif — login ditolak.`);
+        return res.redirect('/login?error=akun_nonaktif');
+      }
       // Sudah ada → update nama & role jika berubah di SDMS
-      const updates = {};
+      const updates = {};;
       if (decoded.full_name && decoded.full_name !== guru.nama) updates.nama = decoded.full_name;
       if (localRole !== guru.role) updates.role = localRole;
       if (Object.keys(updates).length) await guru.update(updates);

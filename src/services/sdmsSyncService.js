@@ -462,7 +462,10 @@ async function generateUsername(nama, nip) {
 // Password = NIP (jika ada), fallback ke 'Guru@1234'
 // ══════════════════════════════════════════════════════════════════════════════
 async function upsertGuru(guruList) {
-  let created = 0, updated = 0, skipped = 0, errors = [];
+  let created = 0, updated = 0, skipped = 0, nonaktif = 0, errors = [];
+
+  const sdmsNipSet  = new Set();
+  const sdmsNameSet = new Set();
 
   for (const g of guruList) {
     try {
@@ -470,17 +473,31 @@ async function upsertGuru(guruList) {
       if (!nama) { skipped++; continue; }
 
       const nip = (g.nip || '').toString().replace(/[^0-9]/g, '').trim();
+      const nipValid = nip.length >= 6;
 
-      // Cari berdasarkan nama (case-insensitive)
-      const existing = await Guru.findOne({
-        where: sequelize.where(
-          sequelize.fn('LOWER', sequelize.col('nama')),
-          nama.toLowerCase()
-        ),
-      });
+      if (nipValid) sdmsNipSet.add(nip);
+      sdmsNameSet.add(nama.toLowerCase());
+
+      // Cari berdasarkan NIP dulu (username = NIP), baru nama (case-insensitive)
+      let existing = null;
+      if (nipValid) {
+        existing = await Guru.findOne({ where: { username: nip } });
+      }
+      if (!existing) {
+        existing = await Guru.findOne({
+          where: sequelize.where(
+            sequelize.fn('LOWER', sequelize.col('nama')),
+            nama.toLowerCase()
+          ),
+        });
+      }
 
       if (existing) {
-        const updateData = {};
+        const updateData = { aktif: true };
+
+        // Nama di SDMS bisa berubah — ikut perbarui
+        if (existing.nama !== nama) updateData.nama = nama;
+
         // Update wali kelas jika SDMS menyebutkan jabatan wali
         const jabatan = (g.jabatan || '').toLowerCase();
         if (jabatan.includes('wali') && g.kelasNama) {
@@ -489,7 +506,7 @@ async function upsertGuru(guruList) {
         }
 
         // Jika username saat ini bukan NIP (misalnya dari nama), update ke NIP
-        if (nip.length >= 6 && existing.username !== nip) {
+        if (nipValid && existing.username !== nip) {
           // Pastikan NIP belum dipakai oleh akun lain
           const nipUsed = await Guru.findOne({ where: { username: nip, id: { [Op.ne]: existing.id } } });
           if (!nipUsed) {
@@ -498,19 +515,20 @@ async function upsertGuru(guruList) {
           }
         }
 
-        if (Object.keys(updateData).length) await existing.update(updateData);
+        await existing.update(updateData);
         updated++;
       } else {
         // Username = NIP (jika ada & cukup panjang), else dari nama
         const username = await generateUsername(nama, nip);
         // Password = NIP (jika ada), else 'Guru@1234'
-        const password = nip.length >= 6 ? nip : 'Guru@1234';
+        const password = nipValid ? nip : 'Guru@1234';
 
         await Guru.create({
           username,
           password,
           nama,
           role:        'guru',
+          aktif:       true,
           isWaliKelas: false,
           kelasWali:   '',
         });
@@ -521,7 +539,38 @@ async function upsertGuru(guruList) {
     }
   }
 
-  return { created, updated, skipped, errors };
+  // ── MARK-AS-INACTIVE: guru lokal yang tidak ada lagi di SDMS dinonaktifkan ──
+  // Hanya jalan jika SDMS mengirim minimal 1 guru (hindari nonaktif massal
+  // saat data SDMS kosong / gagal). Akun admin tidak disentuh.
+  if (sdmsNameSet.size > 0) {
+    try {
+      const lokalAktif = await Guru.findAll({
+        where: { role: 'guru', aktif: true },
+        attributes: ['id', 'username', 'nama'],
+      });
+      const hilang = lokalAktif.filter(g =>
+        !sdmsNipSet.has(String(g.username)) && !sdmsNameSet.has(String(g.nama).trim().toLowerCase())
+      );
+      if (hilang.length) {
+        await Guru.update(
+          { aktif: false, isWaliKelas: false, kelasWali: '' },
+          { where: { id: hilang.map(g => g.id) } }
+        );
+        nonaktif = hilang.length;
+        console.log(
+          `[SDMS Sync] ${nonaktif} guru dinonaktifkan karena tidak ada di data SDMS:`,
+          hilang.map(g => `${g.nama} (${g.username})`).join(', ')
+        );
+      }
+    } catch (e) {
+      errors.push({ item: 'mark-guru-nonaktif', error: e.message });
+      console.error('[SDMS Sync] Gagal menonaktifkan guru:', e.message);
+    }
+  } else {
+    console.warn('[SDMS Sync] Data guru dari SDMS kosong — skip penonaktifan guru untuk keamanan.');
+  }
+
+  return { created, updated, skipped, nonaktif, errors };
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
