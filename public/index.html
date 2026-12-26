@@ -3790,7 +3790,22 @@
                     // Collect tp deskripsi from stored tpList (use first row that has them)
                     const tpDeskripsiMap = {}; // { tpNum: deskripsi }
 
-                    res.data.forEach(n => {
+                    // Satu siswa bisa punya beberapa baris (beda mapel). Pilih baris
+                    // untuk mapel yang dipakai saat menyimpan (kelasMapelMapping),
+                    // supaya yang ditampilkan = yang disimpan. Fallback: baris terakhir.
+                    const detailMapel = getDetailMapel(kelas);
+                    const rowsBySid = {};
+                    (res.data || []).forEach(n => {
+                        const sid = n.siswaRef?.id || n.siswaId;
+                        (rowsBySid[sid] = rowsBySid[sid] || []).push(n);
+                    });
+                    const orderedRows = [];
+                    Object.values(rowsBySid).forEach(list => {
+                        const target = list.find(n => n.mataPelajaran === detailMapel);
+                        orderedRows.push(target || list[list.length - 1]);
+                    });
+
+                    orderedRows.forEach(n => {
                         const sid = n.siswaRef?.id || n.siswaId;
                         detailNilaiData[sid] = detailNilaiData[sid] || {};
 
@@ -3995,6 +4010,12 @@
             }).join('');
         }
 
+        // Mapel yang dipakai tab Input Detail untuk membaca & menyimpan nilai.
+        function getDetailMapel(kelas) {
+            return CONFIG.kelasMapelMapping?.[kelas] ||
+                (Array.isArray(CONFIG.guru.mapel) ? CONFIG.guru.mapel[0] : CONFIG.guru.mapel) || '';
+        }
+
         async function simpanDetailNilai() {
             const kelas = document.getElementById('detail-kelas').value;
             const siswaKelas = dataSiswa.filter(s => s.kelas === kelas);
@@ -4002,8 +4023,7 @@
 
             // Ambil mapel dari kelasMapelMapping terlebih dahulu (lebih akurat per kelas),
             // fallback ke mapel pertama guru jika mapping belum diset.
-            const mapel = CONFIG.kelasMapelMapping?.[kelas] ||
-                (Array.isArray(CONFIG.guru.mapel) ? CONFIG.guru.mapel[0] : '') || '';
+            const mapel = getDetailMapel(kelas);
             if (!mapel) return showToast('Mata pelajaran belum diset. Atur di menu Mapel & Kelas.', 'error');
 
             const data = siswaKelas.map(s => {

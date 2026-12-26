@@ -103,42 +103,63 @@ exports.bulkSave = async (req, res) => {
     const { items } = req.body;
     if (!Array.isArray(items) || !items.length) return fail(res, 'items wajib diisi.', 400);
 
-    const rows = items.map(item => {
-      let row = { ...item, guruId: req.guru.id, guru: item.guru || req.guru.nama };
-      // Normalisasi: frontend bisa kirim 'siswa' atau 'siswaId'
+    // Normalisasi: frontend bisa kirim 'siswa' atau 'siswaId'
+    const normalized = items.map(it => {
+      const row = { ...it };
       if (row.siswa && !row.siswaId) { row.siswaId = row.siswa; delete row.siswa; }
-      // Hitung nilai akhir (bulkCreate tidak trigger Sequelize hook)
-      row = hitungNilaiRow(row);
       return row;
     });
 
     // Validasi field wajib
-    const invalid = rows.find(r => !r.siswaId || !r.kelas || !r.semester || !r.tahunAjaran || !r.mataPelajaran);
+    const invalid = normalized.find(r => !r.siswaId || !r.kelas || !r.semester || !r.tahunAjaran || !r.mataPelajaran);
     if (invalid) return fail(res, 'Setiap item harus memiliki siswaId, kelas, semester, tahunAjaran, dan mataPelajaran.', 400);
 
-    // Upsert — hanya update field yang MEMANG dikirim item.
-    // Penting: uhDetail & tampilkan tidak boleh ditimpa kalau item tidak membawanya
-    // (mis. simpanNilai/publishSemuaNilai dari tab Kelola Nilai), agar detail nilai
-    // dari tab Input Detail tidak hilang.
-    // Field yang selalu di-update saat upsert
-    const baseFields = ['uh','tpList','nilaiAkhir','praktek','proyek','portofolio',
-                        'naPengetahuan','naKeterampilan','naAkhir','predikat'];
-    // Field yang hanya di-update kalau memang dikirim oleh frontend
-    // pts dan pas ikut ke sini agar tab Input Detail tidak menimpa nilai
-    // PTS/PAS yang sudah diisi di tab Kelola Nilai.
-    const optionalFields = ['pts','pas','deskripsi','uhDetail','praktekGrade','proyekGrade',
-                            'portofolioGrade','tampilkan','guru'];
-    const sentFields = new Set(
-      items.flatMap(it => Object.keys(it || {}))
-    );
-    // baseFields dikurangi pts & pas (sudah masuk optional)
-    const coreFields = baseFields.filter(f => !['pts','pas'].includes(f));
-    const fields = [
-      ...coreFields,
-      ...optionalFields.filter(f => sentFields.has(f)),
-      'updatedAt',
-    ];
-    await Nilai.bulkCreate(rows, { updateOnDuplicate: fields });
+    // Ambil data lama agar field yang TIDAK dikirim item tetap dipertahankan.
+    // Contoh: simpanNilai/publishSemuaNilai dari tab Kelola Nilai tidak mengirim
+    // tpList. Sebelumnya tpList terisi default '[]' lalu menimpa nilai TP di DB.
+    const siswaIds = [...new Set(normalized.map(r => r.siswaId))];
+    const existingRows = await Nilai.findAll({
+      where: { guruId: req.guru.id, siswaId: { [Op.in]: siswaIds } },
+    });
+    const keyOf = r => [r.guruId, r.siswaId, r.semester, r.tahunAjaran, r.mataPelajaran].join('|');
+    const existingByKey = new Map(existingRows.map(r => [keyOf(r.get({ plain: true })), r.get({ plain: true })]));
+
+    // Field data (bukan turunan) yang boleh dikirim item
+    const DATA_FIELDS = ['guru','uh','pts','pas','praktek','proyek','portofolio','tpList',
+                         'deskripsi','uhDetail','praktekGrade','proyekGrade','portofolioGrade','tampilkan'];
+    // Field turunan — selalu dihitung ulang dari gabungan data lama + data yang dikirim
+    const DERIVED_FIELDS = ['nilaiAkhir','naPengetahuan','naKeterampilan','naAkhir','predikat'];
+    const KEY_FIELDS = ['siswaId','kelas','semester','tahunAjaran','mataPelajaran'];
+
+    const rows = normalized.map(item => {
+      const old = existingByKey.get(keyOf({ guruId: req.guru.id, ...item }));
+      // Gabungkan: mulai dari data lama (jika ada), lalu timpa hanya field yang dikirim
+      const merged = old ? { ...old } : {};
+      for (const f of KEY_FIELDS) merged[f] = item[f];
+      merged.guru = item.guru || merged.guru || req.guru.nama;
+      for (const f of DATA_FIELDS) {
+        if (item[f] !== undefined) merged[f] = item[f];
+      }
+      // Hitung nilai akhir (bulkCreate tidak trigger Sequelize hook)
+      const computed = hitungNilaiRow(merged);
+
+      const out = { guruId: req.guru.id };
+      for (const f of KEY_FIELDS) out[f] = merged[f];
+      out.guru = merged.guru;
+      // Hanya field yang benar-benar dikirim item yang ikut di-update
+      for (const f of DATA_FIELDS) {
+        if (item[f] !== undefined) out[f] = merged[f];
+      }
+      for (const f of DERIVED_FIELDS) out[f] = computed[f];
+      if (!old && out.tpList === undefined) out.tpList = '[]';
+      return out;
+    });
+
+    const updateFields = [...new Set(rows.flatMap(r => Object.keys(r)))]
+      .filter(f => !['guruId', ...KEY_FIELDS].includes(f));
+    updateFields.push('updatedAt');
+
+    await Nilai.bulkCreate(rows, { updateOnDuplicate: updateFields });
 
     return ok(res, null, `${rows.length} nilai berhasil disimpan.`);
   } catch (err) {
