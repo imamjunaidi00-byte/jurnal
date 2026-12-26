@@ -125,7 +125,7 @@ Siswa.init(
       type:         DataTypes.STRING(255),
       allowNull:    true,
       defaultValue: null,
-      comment:      'Hash bcrypt. NULL = pakai password default (smkn1kras)',
+      comment:      'Hash bcrypt. NULL = pakai password default (NISN)',
     },
   },
   {

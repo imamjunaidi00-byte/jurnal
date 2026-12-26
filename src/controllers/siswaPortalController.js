@@ -42,12 +42,12 @@ exports.login = async (req, res) => {
     // Ambil dengan password untuk verifikasi
     const siswaWithPwd = await Siswa.scope('withPassword').findByPk(siswa.id);
 
-    // Cek password: jika belum punya password hash → pakai default
+    // Cek password: jika belum punya password hash → password default = NISN
     let valid = false;
     if (siswaWithPwd.password) {
       valid = await bcrypt.compare(password, siswaWithPwd.password);
     } else {
-      valid = (password === DEFAULT_PWD);
+      valid = (password === siswa.nisn);
     }
 
     if (!valid) return fail(res, 'Password salah.', 401);
@@ -82,7 +82,7 @@ exports.gantiPassword = async (req, res) => {
     if (s.password) {
       valid = await bcrypt.compare(passwordLama, s.password);
     } else {
-      valid = (passwordLama === DEFAULT_PWD);
+      valid = (passwordLama === siswa.nisn);
     }
     if (!valid) return fail(res, 'Password lama tidak sesuai.', 401);
 
