@@ -40,11 +40,14 @@ function hitungNilaiRow(row) {
     rataTP = Math.min(100, Math.max(0, Number(row.uh || 0)));
   }
 
+  // nilaiAkhir = rata-rata TP murni (dipakai kolom "Rata TP" di Kelola Nilai)
+  const nilaiAkhir = rataTP;
+
   // Nilai pengetahuan: jika ada PTS/PAS ikutkan dalam formula
   const pts = Math.min(100, Math.max(0, Number(row.pts || 0)));
   const pas = Math.min(100, Math.max(0, Number(row.pas || 0)));
   const hasPtsPas = pts > 0 || pas > 0;
-  const nilaiAkhir = hasPtsPas
+  const naPengetahuan = hasPtsPas
     ? Math.round(rataTP * 0.6 + pts * 0.2 + pas * 0.2)
     : rataTP;
 
@@ -63,7 +66,7 @@ function hitungNilaiRow(row) {
     ? Math.round(skillVals.reduce((a, b) => a + b, 0) / skillVals.length)
     : 0;
 
-  const naAkhir = Math.round((nilaiAkhir * 0.6) + (naKeterampilan * 0.4));
+  const naAkhir = Math.round((naPengetahuan * 0.6) + (naKeterampilan * 0.4));
 
   let predikat;
   if      (naAkhir >= 90) predikat = 'A';
@@ -72,7 +75,7 @@ function hitungNilaiRow(row) {
   else if (naAkhir >= 60) predikat = 'D';
   else                    predikat = 'E';
 
-  return { ...row, pts, pas, praktek, proyek, portofolio, nilaiAkhir, naPengetahuan: nilaiAkhir, naKeterampilan, naAkhir, predikat };
+  return { ...row, pts, pas, praktek, proyek, portofolio, nilaiAkhir, naPengetahuan, naKeterampilan, naAkhir, predikat };
 }
 
 exports.list = async (req, res) => {
@@ -181,9 +184,13 @@ exports.bulkSave = async (req, res) => {
       const out = { guruId: req.guru.id };
       for (const f of KEY_FIELDS) out[f] = merged[f];
       out.guru = merged.guru;
-      // Hanya field yang benar-benar dikirim item yang ikut di-update
+      // Untuk data lama, tulis semua field data hasil gabungan secara eksplisit.
+      // Alasannya: bulkCreate mengisi field yang tidak ada di item dengan nilai
+      // default model (mis. list '[]'); karena updateOnDuplicate memakai gabungan
+      // kolom semua item, field default itu bisa menimpa data siswa lain dalam
+      // satu batch (mis. edit Praktek 1 siswa mengosongkan daftar siswa lain).
       for (const f of DATA_FIELDS) {
-        if (item[f] !== undefined) out[f] = merged[f];
+        if (old ? merged[f] !== undefined : item[f] !== undefined) out[f] = merged[f];
       }
       // Daftar lama yang dikosongkan karena ringkasan diedit di Kelola Nilai
       for (const f of clearedLists) out[f] = '[]';

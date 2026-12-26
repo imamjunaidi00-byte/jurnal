@@ -3708,7 +3708,11 @@
             const praktek    = getRataSkill(d, 'praktek');
             const proyek     = getRataSkill(d, 'proyek');
             const portofolio = getRataSkill(d, 'portofolio');
-            const naKeter = Math.round((praktek + proyek + portofolio) / 3);
+            // Hanya komponen yang terisi (>0) yang dirata-rata (sama dengan server)
+            const skillVals = [praktek, proyek, portofolio].filter(v => v > 0);
+            const naKeter = skillVals.length
+                ? Math.round(skillVals.reduce((a, b) => a + b, 0) / skillVals.length)
+                : 0;
             const naAkhir = Math.round(rataTP * 0.6 + naKeter * 0.4);
             return { rataTP, praktek, proyek, portofolio, naKeter, naAkhir };
         }
@@ -6248,7 +6252,11 @@
                 const pas = n.pas || 0;
                 const praktek=n.praktek||0, proyek=n.proyek||0, portofolio=n.portofolio||0;
                 const tampilkan = n.tampilkan || false;
-                const naKeter = Math.round((praktek+proyek+portofolio)/3);
+                // Hanya komponen yang terisi (>0) yang dirata-rata (sama dengan server)
+                const skillVals = [praktek, proyek, portofolio].filter(v => v > 0);
+                const naKeter = skillVals.length
+                    ? Math.round(skillVals.reduce((a, b) => a + b, 0) / skillVals.length)
+                    : 0;
 
                 // Pengetahuan: jika ada pts/pas ikutkan, jika tidak gunakan rataTP saja
                 const hasPtsPas = pts > 0 || pas > 0;
@@ -6434,7 +6442,10 @@
                 const pts = n.pts || 0;
                 const pas = n.pas || 0;
                 const praktek=n.praktek||0, proyek=n.proyek||0, portofolio=n.portofolio||0;
-                const naKeter = Math.round((praktek+proyek+portofolio)/3);
+                const skillVals = [praktek, proyek, portofolio].filter(v => v > 0);
+                const naKeter = skillVals.length
+                    ? Math.round(skillVals.reduce((a, b) => a + b, 0) / skillVals.length)
+                    : 0;
                 const hasPtsPas = pts > 0 || pas > 0;
                 const naPenget = hasPtsPas ? Math.round(rataTP*0.6+pts*0.2+pas*0.2) : rataTP;
                 const absen = absensiRekap[s.id.toString()] || {hadir:0,sakit:0,izin:0,alpha:0,dispensasi:0,pulang_cepat:0};

@@ -18,7 +18,7 @@ function rataListNilai(json) {
 
 // Hitung nilai turunan
 function hitungNilai(instance) {
-  let nilaiAkhir = 0;
+  let rataTP = 0;
 
   // Coba parse tpList (Tujuan Pembelajaran) — sistem baru
   try {
@@ -27,18 +27,25 @@ function hitungNilai(instance) {
       // Hanya hitung TP yang memang diisi (nilai > 0) agar kolom kosong tidak menekan rata-rata
       const tpVals = tpList.map(tp => Number(tp.nilai) || 0).filter(v => v > 0);
       if (tpVals.length > 0) {
-        nilaiAkhir = Math.round(tpVals.reduce((a, b) => a + b, 0) / tpVals.length);
+        rataTP = Math.round(tpVals.reduce((a, b) => a + b, 0) / tpVals.length);
       }
     }
   } catch(e) {}
 
-  // Jika tidak ada tpList atau kosong, fallback ke sistem lama (UH, PTS, PAS)
-  if (nilaiAkhir === 0) {
-    const uh  = Number(instance.uh  || 0);
-    const pts = Number(instance.pts || 0);
-    const pas = Number(instance.pas || 0);
-    nilaiAkhir = Math.round((uh * 0.2) + (pts * 0.3) + (pas * 0.5));
+  // Jika tidak ada tpList atau kosong, fallback ke UH
+  if (rataTP === 0 && (instance.uh || 0) > 0) {
+    rataTP = Math.min(100, Math.max(0, Number(instance.uh || 0)));
   }
+  // nilaiAkhir = rata-rata TP murni (sama dengan nilaiController.hitungNilaiRow)
+  const nilaiAkhir = rataTP;
+
+  // Nilai pengetahuan: jika ada PTS/PAS ikutkan dalam formula
+  const pts = Math.min(100, Math.max(0, Number(instance.pts || 0)));
+  const pas = Math.min(100, Math.max(0, Number(instance.pas || 0)));
+  const hasPtsPas = pts > 0 || pas > 0;
+  const naPengetahuan = hasPtsPas
+    ? Math.round(rataTP * 0.6 + pts * 0.2 + pas * 0.2)
+    : rataTP;
 
   // Keterampilan — utamakan daftar per kolom (praktekList dll) jika ada,
   // fallback ke kolom tunggal. Hanya nilai > 0 yang dihitung.
@@ -55,8 +62,8 @@ function hitungNilai(instance) {
     ? Math.round(skillVals.reduce((a, b) => a + b, 0) / skillVals.length)
     : 0;
 
-  // NA Akhir = 60% nilaiAkhir (dari TP atau UH) + 40% keterampilan
-  const naAkhir = Math.round((nilaiAkhir * 0.6) + (naKeterampilan * 0.4));
+  // NA Akhir = 60% nilai pengetahuan + 40% keterampilan
+  const naAkhir = Math.round((naPengetahuan * 0.6) + (naKeterampilan * 0.4));
 
   // Predikat baru sesuai e-Rapor SMK
   let predikat;
@@ -67,7 +74,7 @@ function hitungNilai(instance) {
   else                    predikat = 'E';
 
   instance.nilaiAkhir     = nilaiAkhir;
-  instance.naPengetahuan  = nilaiAkhir;  // backward compat
+  instance.naPengetahuan  = naPengetahuan;
   instance.naKeterampilan = naKeterampilan;
   instance.naAkhir        = naAkhir;
   instance.predikat       = predikat;
