@@ -6247,7 +6247,7 @@
             tbody.innerHTML = siswaKelas.map((s, i) => {
                 const n = nilaiData[s.id] || {};
                 // Rata TP dari nilaiAkhir (dihitung dari tpList), readonly di tabel ini
-                const rataTP = n.nilaiAkhir || n.naPengetahuan || 0;
+                const rataTP = n.nilaiAkhir || 0;
                 const pts = n.pts || 0;
                 const pas = n.pas || 0;
                 const praktek=n.praktek||0, proyek=n.proyek||0, portofolio=n.portofolio||0;
@@ -6438,7 +6438,7 @@
 
             const rows = siswaKelas.map((s, i) => {
                 const n = nilaiData[s.id] || {};
-                const rataTP = n.nilaiAkhir || n.naPengetahuan || 0;
+                const rataTP = n.nilaiAkhir || 0;
                 const pts = n.pts || 0;
                 const pas = n.pas || 0;
                 const praktek=n.praktek||0, proyek=n.proyek||0, portofolio=n.portofolio||0;
